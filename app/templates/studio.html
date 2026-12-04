@@ -123,6 +123,13 @@
           </label>
         </div>
 
+        <!-- ESTILO DO DEBATE (SÓCIO BRAINSTORM / ARQUITETO / CRÍTICO) -->
+        <div class="grid grid-cols-3 gap-1.5 bg-slate-950 p-1 rounded-2xl border border-slate-800 text-[10.5px] font-extrabold">
+          <button type="button" id="btnEstBrain" onclick="setEstiloConversa('brainstorm')" class="py-1.5 rounded-xl bg-cyan-500 text-slate-950">💡 Sócio &amp; Ideias</button>
+          <button type="button" id="btnEstArq" onclick="setEstiloConversa('arquiteto')" class="py-1.5 rounded-xl text-slate-400 hover:text-white">🎯 Arquiteto</button>
+          <button type="button" id="btnEstCrit" onclick="setEstiloConversa('critico')" class="py-1.5 rounded-xl text-slate-400 hover:text-white">🔥 Crítico</button>
+        </div>
+
         <!-- ORB CENTRAL DE CONVERSA -->
         <div class="relative inline-flex items-center justify-center my-2">
           <button id="btnOrb" type="button" onclick="tocarOrbConversa()"
@@ -343,6 +350,7 @@
 
     let modoNovoProjeto = false;
     let modeloAtual = 'pro';
+    let estiloConversa = 'brainstorm';
     let gravandoDireto = false;
     let recDireto = null;
     let textoFinalAcumulado = '';
@@ -391,6 +399,16 @@
       modeloAtual = m;
       document.getElementById('btnModPro').className = m === 'pro' ? 'px-2.5 py-1 rounded-xl bg-cyan-500 text-slate-950' : 'px-2.5 py-1 rounded-xl bg-slate-800 text-slate-300';
       document.getElementById('btnModFlash').className = m === 'flash' ? 'px-2.5 py-1 rounded-xl bg-cyan-500 text-slate-950' : 'px-2.5 py-1 rounded-xl bg-slate-800 text-slate-300';
+    }
+
+    function setEstiloConversa(est) {
+      estiloConversa = est;
+      const map = { brainstorm: 'btnEstBrain', arquiteto: 'btnEstArq', critico: 'btnEstCrit' };
+      Object.entries(map).forEach(([k, id]) => {
+        document.getElementById(id).className = k === est
+          ? 'py-1.5 rounded-xl bg-cyan-500 text-slate-950'
+          : 'py-1.5 rounded-xl text-slate-400 hover:text-white';
+      });
     }
 
     function trocarAba(aba) {
@@ -549,7 +567,8 @@
             projeto: document.getElementById('selProjeto').value,
             novo_projeto: modoNovoProjeto,
             novo_projeto_nome: document.getElementById('inNovoProjeto').value,
-            modelo: modeloAtual
+            modelo: modeloAtual,
+            estilo: estiloConversa
           })
         });
         const data = await res.json();
@@ -670,7 +689,8 @@
             projeto: document.getElementById('selProjeto').value,
             novo_projeto: modoNovoProjeto,
             novo_projeto_nome: document.getElementById('inNovoProjeto').value,
-            modelo: modeloAtual
+            modelo: modeloAtual,
+            estilo: estiloConversa
           })
         });
         const data = await res.json();

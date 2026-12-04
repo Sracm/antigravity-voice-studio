@@ -443,11 +443,12 @@ def api_conversa_enviar():
     projeto_raw = (data.get("novo_projeto_nome") if novo_projeto else data.get("projeto")) or "PROJETO_WAGNER"
     projeto = sanitizar_nome_projeto(projeto_raw.upper() if novo_projeto else projeto_raw)
     modelo = (data.get("modelo") or "pro").strip()
+    estilo = (data.get("estilo") or "brainstorm").strip().lower()
 
     salvar_mensagem_conversa(projeto, "user", fala)
     historico = listar_mensagens_conversa(projeto)
 
-    res_ia = gerar_resposta_conversa(historico, projeto=projeto, novo_projeto=novo_projeto)
+    res_ia = gerar_resposta_conversa(historico, projeto=projeto, novo_projeto=novo_projeto, estilo=estilo)
     resposta = res_ia["resposta"]
     salvar_mensagem_conversa(projeto, "assistant", resposta)
 
