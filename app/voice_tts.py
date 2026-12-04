@@ -85,7 +85,13 @@ def _tts_edge_neural(texto: str, voz_chave: str) -> bytes | None:
 
     async def _run():
         buf = bytearray()
-        comm = edge_tts.Communicate(texto, voice_name, rate="+4%")
+        comm = edge_tts.Communicate(
+            texto,
+            voice_name,
+            rate="+0%",
+            connect_timeout=10,
+            receive_timeout=18,
+        )
         async for chunk in comm.stream():
             if chunk["type"] == "audio":
                 buf.extend(chunk["data"])
@@ -94,7 +100,7 @@ def _tts_edge_neural(texto: str, voz_chave: str) -> bytes | None:
     try:
         loop = asyncio.new_event_loop()
         try:
-            audio = loop.run_until_complete(asyncio.wait_for(_run(), timeout=4.5))
+            audio = loop.run_until_complete(asyncio.wait_for(_run(), timeout=18.0))
             if audio and len(audio) > 500:
                 return audio
         finally:
