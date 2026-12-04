@@ -1,0 +1,87 @@
+{
+  "name": "Antigravity Voice Studio — WhatsApp / Telegram Audio Builder",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "whatsapp-antigravity-in",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "node-wh-in",
+      "name": "1. Receber Mensagem/Áudio (WhatsApp ou Telegram)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 260]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Normaliza payload da Evolution API, Meta WhatsApp Cloud ou Telegram\nconst body = $input.first().json.body || $input.first().json;\nconst remetente = body.remetente || body.data?.key?.remoteJid || body.message?.chat?.id || 'WhatsApp';\nconst textoDireto = body.texto || body.data?.message?.conversation || body.data?.message?.extendedTextMessage?.text || body.message?.text || '';\nconst temAudio = Boolean(body.audio_url || body.data?.message?.audioMessage || body.message?.voice);\nreturn [{ json: { remetente, textoDireto, temAudio, audio_url: body.audio_url || '' } }];"
+      },
+      "id": "node-norm",
+      "name": "2. Normalizar Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [460, 260]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.VOICE_STUDIO_URL || 'http://127.0.0.1:5950' }}/api/webhook/whatsapp",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Voice-Token",
+              "value": "={{ $env.VOICE_WEBHOOK_TOKEN || 'voice-studio-secret-2026' }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"texto\": \"{{ $json.textoDireto || $json.text }}\",\n  \"remetente\": \"{{ $json.remetente }}\",\n  \"origem\": \"WHATSAPP_N8N\",\n  \"modelo\": \"pro\",\n  \"callback_url\": \"{{ $env.N8N_PUBLIC_URL || 'http://localhost:5678' }}/webhook/antigravity-retorno\"\n}",
+        "options": {}
+      },
+      "id": "node-dispatch",
+      "name": "3. Disparar no Antigravity Voice Studio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [720, 260]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "antigravity-retorno",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "node-cb-in",
+      "name": "4. Receber Retorno Quando Antigravity Concluir",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [220, 520]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $input.first().json.body || $input.first().json;\nconst msg = `✅ *Antigravity Concluiu!*\\n\\n📁 *Projeto:* ${d.projeto}\\n🆔 *Job:* #${d.job_id}\\n\\n📝 *Resumo:*\\n${(d.resposta_final || d.resumo || 'Atualizado com sucesso!').slice(0, 1800)}`;\nreturn [{ json: { remetente: d.remetente, mensagem: msg } }];"
+      },
+      "id": "node-fmt-reply",
+      "name": "5. Formatar Resposta WhatsApp/Telegram",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 520]
+    }
+  ],
+  "connections": {
+    "1. Receber Mensagem/Áudio (WhatsApp ou Telegram)": {
+      "main": [[{ "node": "2. Normalizar Payload", "type": "main", "index": 0 }]]
+    },
+    "2. Normalizar Payload": {
+      "main": [[{ "node": "3. Disparar no Antigravity Voice Studio", "type": "main", "index": 0 }]]
+    },
+    "4. Receber Retorno Quando Antigravity Concluir": {
+      "main": [[{ "node": "5. Formatar Resposta WhatsApp/Telegram", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": { "executionOrder": "v1" }
+}

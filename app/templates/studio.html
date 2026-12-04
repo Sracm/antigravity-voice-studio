@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Antigravity Voice Studio</title>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#060b19">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <style>
+    @keyframes pulseRing {
+      0% { transform: scale(1); opacity: 0.7; }
+      100% { transform: scale(1.42); opacity: 0; }
+    }
+    .mic-recording::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 9999px;
+      background: rgba(244, 63, 94, 0.55);
+      animation: pulseRing 1.3s ease-out infinite;
+    }
+  </style>
+</head>
+<body class="bg-[#060b19] text-slate-100 min-h-screen flex flex-col">
+
+  <!-- HEADER COMPACTO MOBILE-FIRST -->
+  <header class="sticky top-0 z-40 bg-slate-950/90 backdrop-blur border-b border-slate-800 px-4 py-3">
+    <div class="max-w-lg mx-auto flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-400 text-slate-950 flex items-center justify-center font-black shadow">
+          <i class="fa-solid fa-microphone-lines"></i>
+        </div>
+        <div class="leading-tight">
+          <div class="font-extrabold text-sm">Antigravity <span class="text-cyan-400">Voice</span></div>
+          <div id="badgeMotor" class="text-[10.5px] font-bold flex items-center gap-1 {% if status.notebook_online %}text-emerald-400{% else %}text-amber-400{% endif %}">
+            <span id="dotMotor" class="w-2 h-2 rounded-full {% if status.notebook_online %}bg-emerald-400 animate-pulse{% else %}bg-amber-400{% endif %}"></span>
+            <span id="txtMotor">{{ status.motor_ativo }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5">
+        <button id="btnPwa" onclick="instalarPwa()" class="hidden px-2.5 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-[11px] font-extrabold">
+          <i class="fa-solid fa-download mr-1"></i>Instalar
+        </button>
+        <a href="{{ url_for('voice.logout') }}" class="w-9 h-9 rounded-xl bg-slate-900 border border-slate-800 hover:border-rose-500/50 text-slate-400 hover:text-rose-300 flex items-center justify-center" title="Bloquear">
+          <i class="fa-solid fa-lock text-xs"></i>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- TOAST -->
+  <div id="toast" class="hidden fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl text-xs font-extrabold shadow-2xl"></div>
+
+  <!-- CONTEÚDO PRINCIPAL -->
+  <main class="flex-1 w-full max-w-lg mx-auto px-4 pt-4 pb-24 space-y-4">
+
+    <!-- ================= ABA 1: ESTÚDIO DE VOZ ================= -->
+    <section id="secVoz" class="space-y-4">
+
+      <!-- BANNER STATUS NOTEBOOK / FILA NA NUVEM -->
+      <div id="bannerFila" class="rounded-2xl px-3.5 py-2.5 text-xs font-bold flex items-center justify-between gap-2 border
+        {% if status.notebook_online %}bg-emerald-500/10 border-emerald-500/30 text-emerald-300{% else %}bg-amber-500/10 border-amber-500/30 text-amber-200{% endif %}">
+        <span id="bannerFilaTxt">{{ status.label_status }}</span>
+        <span id="badgeQtdFila" class="shrink-0 px-2 py-0.5 rounded-full bg-slate-900/90 text-[10.5px] font-extrabold text-cyan-300 {% if not qtd_fila %}hidden{% endif %}">
+          {{ qtd_fila }} na fila
+        </span>
+      </div>
+
+      <!-- SELETOR DE PROJETO E MODELO -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-3xl p-4 space-y-3">
+        <div class="grid grid-cols-2 gap-1.5 bg-slate-950 p-1 rounded-2xl border border-slate-800 text-xs font-extrabold">
+          <button type="button" id="btnModoExist" onclick="setModoProjeto(false)" class="py-2 rounded-xl bg-indigo-600 text-white">
+            <i class="fa-solid fa-folder-open mr-1"></i> Projeto Existente
+          </button>
+          <button type="button" id="btnModoNovo" onclick="setModoProjeto(true)" class="py-2 rounded-xl text-slate-400 hover:text-white">
+            <i class="fa-solid fa-folder-plus mr-1"></i> + Novo Projeto
+          </button>
+        </div>
+
+        <div id="boxProjExist">
+          <label class="text-[11px] font-bold text-slate-400 block mb-1">Pasta alvo em PROJETOS\</label>
+          <select id="selProjeto" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-bold text-white focus:outline-none focus:border-cyan-400">
+            {% for p in projetos %}
+              <option value="{{ p.nome }}" {% if p.nome == 'PROJETO_WAGNER' %}selected{% endif %}>{{ p.nome }} ({{ p.tipo }})</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div id="boxProjNovo" class="hidden">
+          <label class="text-[11px] font-bold text-slate-400 block mb-1">Nome da nova pasta do projeto</label>
+          <input id="inNovoProjeto" type="text" placeholder="Ex: CRM_CLINICA_DENTAL"
+            class="w-full bg-slate-950 border border-cyan-500/50 rounded-xl px-3 py-2.5 text-sm font-bold text-white uppercase focus:outline-none">
+        </div>
+
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <span class="text-[11px] font-bold text-slate-400">Inteligência:</span>
+          <div class="flex gap-1.5 text-[11px] font-extrabold">
+            <button type="button" id="btnModPro" onclick="setModelo('pro')" class="px-3 py-1 rounded-xl bg-cyan-500 text-slate-950">Pro</button>
+            <button type="button" id="btnModFlash" onclick="setModelo('flash')" class="px-3 py-1 rounded-xl bg-slate-800 text-slate-300">Flash (Rápido)</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- BOTÃO GIGANTE DE MICROFONE + TRANSCRIÇÃO AO VIVO -->
+      <div class="bg-gradient-to-b from-slate-900 to-slate-950 border border-slate-800 rounded-3xl p-5 text-center space-y-4 shadow-xl">
+        <div class="relative inline-flex items-center justify-center my-1">
+          <button id="btnMic" type="button" onclick="alternarMicrofone()"
+            class="relative w-28 h-28 rounded-full bg-gradient-to-br from-indigo-500 via-blue-500 to-cyan-400 text-slate-950 shadow-2xl shadow-cyan-500/25 flex flex-col items-center justify-center transition active:scale-95">
+            <i id="icoMic" class="fa-solid fa-microphone text-4xl"></i>
+            <span id="lblMic" class="text-[10px] font-black uppercase tracking-wider mt-1">Falar</span>
+          </button>
+        </div>
+
+        <div id="statusVoz" class="text-xs font-bold text-slate-400">
+          Toque no microfone e fale em português o que deseja construir
+        </div>
+
+        <!-- TEXTAREA EDITÁVEL DO COMANDO FALADO -->
+        <div class="text-left space-y-2">
+          <textarea id="txtPrompt" rows="4" placeholder="Sua fala aparecerá aqui em tempo real... (você também pode editar ou digitar diretamente)"
+            class="w-full bg-slate-950/90 border border-slate-700 focus:border-cyan-400 rounded-2xl p-3.5 text-sm text-white placeholder-slate-500 focus:outline-none resize-none"></textarea>
+
+          <div class="flex items-center justify-between gap-2 text-[11px]">
+            <label class="flex items-center gap-1.5 text-slate-300 font-semibold cursor-pointer">
+              <input id="chkAutoEnvio" type="checkbox" class="rounded accent-cyan-400">
+              Enviar automaticamente ao parar de falar
+            </label>
+            <button type="button" onclick="document.getElementById('txtPrompt').value=''" class="text-slate-500 hover:text-slate-300 font-bold">Limpar</button>
+          </div>
+        </div>
+
+        <!-- ATALHOS RÁPIDOS -->
+        <div class="flex flex-wrap gap-1.5 justify-center">
+          <button type="button" onclick="inserirAtalho('Crie um dashboard executivo responsivo com KPIs, gráficos e filtro por mês.')" class="px-2.5 py-1 rounded-full bg-slate-800/90 hover:bg-slate-700 text-[10.5px] font-bold text-slate-300">+ Dashboard KPIs</button>
+          <button type="button" onclick="inserirAtalho('Crie um CRUD completo de clientes com busca, modal de cadastro e exportação CSV.')" class="px-2.5 py-1 rounded-full bg-slate-800/90 hover:bg-slate-700 text-[10.5px] font-bold text-slate-300">+ CRUD Clientes</button>
+          <button type="button" onclick="inserirAtalho('Verifique se há erros, teste todas as rotas e suba a atualização no GitHub.')" class="px-2.5 py-1 rounded-full bg-slate-800/90 hover:bg-slate-700 text-[10.5px] font-bold text-slate-300">+ Testar &amp; GitHub</button>
+        </div>
+
+        <button id="btnExecutar" type="button" onclick="enviarParaAntigravity()"
+          class="w-full py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm shadow-lg shadow-emerald-500/20 transition flex items-center justify-center gap-2">
+          <i class="fa-solid fa-rocket"></i> Executar Agora no Antigravity
+        </button>
+      </div>
+
+      <!-- CONSOLE AO VIVO DO JOB ATUAL -->
+      <div id="cardJobAtivo" class="hidden bg-slate-900 border border-cyan-500/40 rounded-3xl p-4 space-y-3 shadow-xl">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span id="jobSpinner" class="w-3 h-3 rounded-full bg-cyan-400 animate-ping"></span>
+            <strong id="jobTitulo" class="text-xs font-extrabold text-cyan-300 uppercase">Executando no Antigravity...</strong>
+          </div>
+          <span id="jobTimer" class="text-[11px] font-mono text-slate-400">0s</span>
+        </div>
+        <div id="jobPromptView" class="text-xs text-slate-300 bg-slate-950 rounded-xl p-2.5 border border-slate-800"></div>
+        <div id="jobAcoes" class="flex flex-wrap gap-1"></div>
+        <div id="jobResposta" class="hidden text-xs text-slate-200 bg-slate-950 rounded-2xl p-3.5 border border-emerald-500/30 whitespace-pre-wrap max-h-80 overflow-y-auto leading-relaxed"></div>
+      </div>
+    </section>
+
+    <!-- ================= ABA 2: HISTÓRICO DE COMANDOS ================= -->
+    <section id="secHistorico" class="hidden space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-extrabold text-white"><i class="fa-solid fa-clock-rotate-left text-cyan-400 mr-1.5"></i> Comandos Enviados (Celular + WhatsApp)</h2>
+        <button type="button" onclick="atualizarTudo()" class="px-2.5 py-1 rounded-xl bg-slate-800 text-xs font-bold text-cyan-300"><i class="fa-solid fa-rotate mr-1"></i>Atualizar</button>
+      </div>
+      <div id="listaJobs" class="space-y-2.5">
+        {% for j in jobs %}
+        <div onclick="abrirJob({{ j.id }})" class="cursor-pointer bg-slate-900 hover:bg-slate-800/80 border border-slate-800 rounded-2xl p-3.5 space-y-1.5 transition">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[10.5px] font-extrabold px-2 py-0.5 rounded-full {% if 'WHATSAPP' in j.origem %}bg-emerald-500/20 text-emerald-300{% else %}bg-indigo-500/20 text-indigo-300{% endif %}">
+              {{ j.origem }} · {{ j.projeto }}
+            </span>
+            <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full {% if j.status == 'CONCLUIDO' %}bg-emerald-500/20 text-emerald-300{% else %}bg-amber-500/20 text-amber-300{% endif %}">
+              {{ j.status }}
+            </span>
+          </div>
+          <p class="text-xs font-semibold text-slate-200 line-clamp-2">{{ j.prompt_voz }}</p>
+          <div class="text-[10.5px] text-slate-500 flex justify-between">
+            <span>Job #{{ j.id }} · {{ j.modelo }}</span>
+            <span>{{ j.criado_em }}</span>
+          </div>
+        </div>
+        {% else %}
+        <div class="p-8 text-center text-xs text-slate-500 bg-slate-900 rounded-3xl border border-slate-800">
+          Nenhum comando enviado ainda. Volte para a aba <strong>Falar</strong> e teste seu primeiro comando por voz!
+        </div>
+        {% endfor %}
+      </div>
+
+      <!-- CONVERSAS AO VIVO NA CONTA DO ANTIGRAVITY DO NOTEBOOK -->
+      <div class="bg-slate-900/90 border border-cyan-500/30 rounded-3xl p-4 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <h3 class="text-xs font-extrabold text-cyan-300 uppercase">
+            <i class="fa-solid fa-laptop-code mr-1"></i> Conversas ao Vivo no Antigravity do Notebook
+          </h3>
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300">Sincronizado</span>
+        </div>
+        <div id="listaConversasNotebook" class="space-y-1.5 text-xs text-slate-300">
+          <div class="text-slate-500 text-[11px]">Carregando conversas da sua conta no notebook...</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= ABA 3: WHATSAPP / TELEGRAM VIA N8N ================= -->
+    <section id="secWhatsapp" class="hidden space-y-3.5">
+      <div class="bg-slate-900 border border-emerald-500/30 rounded-3xl p-4 space-y-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-2xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-xl">
+            <i class="fa-brands fa-whatsapp"></i>
+          </div>
+          <div>
+            <h2 class="font-extrabold text-sm text-white">Integração WhatsApp / Telegram (n8n)</h2>
+            <p class="text-[11px] text-slate-400">Mande um áudio no WhatsApp → n8n transcreve → Antigravity constrói → responde no WhatsApp!</p>
+          </div>
+        </div>
+
+        <div class="space-y-2 text-xs">
+          <div>
+            <label class="text-[10.5px] font-bold text-slate-400 uppercase block mb-1">Endpoint Webhook (POST)</label>
+            <div class="flex gap-1.5">
+              <input id="inWhUrl" readonly value="{{ webhook_url }}" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 font-mono text-[11px] text-cyan-300">
+              <button type="button" onclick="copiar('inWhUrl')" class="px-3 rounded-xl bg-slate-800 text-xs font-bold">Copiar</button>
+            </div>
+          </div>
+
+          <div>
+            <label class="text-[10.5px] font-bold text-slate-400 uppercase block mb-1">Header de Segurança (X-Voice-Token)</label>
+            <div class="flex gap-1.5">
+              <input id="inWhTok" readonly value="{{ webhook_token }}" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 font-mono text-[11px] text-amber-300">
+              <button type="button" onclick="copiar('inWhTok')" class="px-3 rounded-xl bg-slate-800 text-xs font-bold">Copiar</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-slate-950 border border-slate-800 rounded-2xl p-3 space-y-1.5">
+          <div class="text-[10.5px] font-extrabold text-slate-400 uppercase">Payload JSON esperado pelo n8n</div>
+          <pre class="text-[10.5px] font-mono text-emerald-300 overflow-x-auto">{
+  "texto": "Crie uma tela de metas no Projeto Wagner",
+  "remetente": "5511999999999",
+  "origem": "WHATSAPP_N8N",
+  "callback_url": "https://seu-n8n/webhook/retorno-agy"
+}</pre>
+        </div>
+
+        <div class="p-3 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 text-[11.5px] text-indigo-200 leading-relaxed">
+          <i class="fa-solid fa-diagram-project mr-1 text-cyan-400"></i>
+          O arquivo pronto para importar direto no seu n8n foi gerado em:<br>
+          <code class="text-cyan-300">n8n/workflow_whatsapp_antigravity.json</code>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- NAVEGAÇÃO INFERIOR ESTILO APP NATIVO -->
+  <nav class="fixed bottom-0 inset-x-0 z-40 bg-slate-950/95 backdrop-blur border-t border-slate-800">
+    <div class="max-w-lg mx-auto grid grid-cols-3 py-2.5 text-center text-[11px] font-extrabold">
+      <button id="navVoz" onclick="trocarAba('voz')" class="flex flex-col items-center gap-0.5 text-cyan-400">
+        <i class="fa-solid fa-microphone text-base"></i><span>Falar</span>
+      </button>
+      <button id="navHistorico" onclick="trocarAba('historico')" class="flex flex-col items-center gap-0.5 text-slate-400">
+        <i class="fa-solid fa-list-check text-base"></i><span>Histórico</span>
+      </button>
+      <button id="navWhatsapp" onclick="trocarAba('whatsapp')" class="flex flex-col items-center gap-0.5 text-slate-400">
+        <i class="fa-brands fa-whatsapp text-base"></i><span>WhatsApp</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/service-worker.js').catch(() => {});
+    let _pwaPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault(); _pwaPrompt = e;
+      document.getElementById('btnPwa').classList.remove('hidden');
+    });
+    async function instalarPwa() {
+      if (!_pwaPrompt) return;
+      _pwaPrompt.prompt();
+      await _pwaPrompt.userChoice;
+      _pwaPrompt = null;
+      document.getElementById('btnPwa').classList.add('hidden');
+    }
+
+    let modoNovoProjeto = false;
+    let modeloAtual = 'pro';
+    let gravando = false;
+    let recognition = null;
+    let textoFinalAcumulado = '';
+    let jobAtivoId = null;
+    let jobTimerInt = null;
+    let jobPollInt = null;
+    let jobStartMs = 0;
+
+    function showToast(msg, erro = false) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.className = `fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl text-xs font-extrabold shadow-2xl ${erro ? 'bg-rose-600 text-white' : 'bg-emerald-500 text-slate-950'}`;
+      t.classList.remove('hidden');
+      setTimeout(() => t.classList.add('hidden'), 3400);
+    }
+
+    function copiar(id) {
+      const el = document.getElementById(id);
+      navigator.clipboard.writeText(el.value);
+      showToast('Copiado para a área de transferência!');
+    }
+
+    function setModoProjeto(novo) {
+      modoNovoProjeto = novo;
+      document.getElementById('boxProjExist').classList.toggle('hidden', novo);
+      document.getElementById('boxProjNovo').classList.toggle('hidden', !novo);
+      document.getElementById('btnModoExist').className = !novo ? 'py-2 rounded-xl bg-indigo-600 text-white' : 'py-2 rounded-xl text-slate-400 hover:text-white';
+      document.getElementById('btnModoNovo').className = novo ? 'py-2 rounded-xl bg-cyan-500 text-slate-950' : 'py-2 rounded-xl text-slate-400 hover:text-white';
+    }
+
+    function setModelo(m) {
+      modeloAtual = m;
+      document.getElementById('btnModPro').className = m === 'pro' ? 'px-3 py-1 rounded-xl bg-cyan-500 text-slate-950' : 'px-3 py-1 rounded-xl bg-slate-800 text-slate-300';
+      document.getElementById('btnModFlash').className = m === 'flash' ? 'px-3 py-1 rounded-xl bg-cyan-500 text-slate-950' : 'px-3 py-1 rounded-xl bg-slate-800 text-slate-300';
+    }
+
+    function inserirAtalho(txt) {
+      const ta = document.getElementById('txtPrompt');
+      ta.value = ta.value ? (ta.value.trim() + ' ' + txt) : txt;
+    }
+
+    function trocarAba(aba) {
+      const map = { voz: ['secVoz', 'navVoz'], historico: ['secHistorico', 'navHistorico'], whatsapp: ['secWhatsapp', 'navWhatsapp'] };
+      Object.entries(map).forEach(([k, [sId, nId]]) => {
+        document.getElementById(sId).classList.toggle('hidden', k !== aba);
+        document.getElementById(nId).className = k === aba
+          ? 'flex flex-col items-center gap-0.5 text-cyan-400'
+          : 'flex flex-col items-center gap-0.5 text-slate-400';
+      });
+      if (aba === 'historico') atualizarTudo();
+    }
+
+    function alternarMicrofone() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) {
+        showToast('Reconhecimento de voz não suportado neste navegador. Use Chrome no celular ou digite abaixo.', true);
+        return;
+      }
+
+      if (gravando && recognition) {
+        recognition.stop();
+        return;
+      }
+
+      const ta = document.getElementById('txtPrompt');
+      textoFinalAcumulado = ta.value.trim() ? ta.value.trim() + ' ' : '';
+
+      recognition = new SR();
+      recognition.lang = 'pt-BR';
+      recognition.continuous = true;
+      recognition.interimResults = true;
+
+      recognition.onstart = () => {
+        gravando = true;
+        const btn = document.getElementById('btnMic');
+        btn.className = 'mic-recording relative w-28 h-28 rounded-full bg-gradient-to-br from-rose-500 to-red-600 text-white shadow-2xl shadow-rose-500/40 flex flex-col items-center justify-center transition';
+        document.getElementById('icoMic').className = 'fa-solid fa-stop text-3xl';
+        document.getElementById('lblMic').textContent = 'Parar';
+        document.getElementById('statusVoz').innerHTML = '<span class="text-rose-400">● Ouvindo você falar em português...</span>';
+      };
+
+      recognition.onresult = (event) => {
+        let interim = '';
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const t = event.results[i][0].transcript;
+          if (event.results[i].isFinal) {
+            textoFinalAcumulado += t.trim() + ' ';
+          } else {
+            interim += t;
+          }
+        }
+        ta.value = (textoFinalAcumulado + interim).trim();
+      };
+
+      recognition.onerror = (ev) => {
+        showToast('Erro no microfone: ' + ev.error, true);
+      };
+
+      recognition.onend = () => {
+        gravando = false;
+        const btn = document.getElementById('btnMic');
+        btn.className = 'relative w-28 h-28 rounded-full bg-gradient-to-br from-indigo-500 via-blue-500 to-cyan-400 text-slate-950 shadow-2xl shadow-cyan-500/25 flex flex-col items-center justify-center transition active:scale-95';
+        document.getElementById('icoMic').className = 'fa-solid fa-microphone text-4xl';
+        document.getElementById('lblMic').textContent = 'Falar';
+        document.getElementById('statusVoz').textContent = 'Transcrição concluída! Revise ou toque em Executar.';
+        if (document.getElementById('chkAutoEnvio').checked && ta.value.trim().length >= 4) {
+          enviarParaAntigravity();
+        }
+      };
+
+      recognition.start();
+    }
+
+    async function enviarParaAntigravity() {
+      const prompt_voz = document.getElementById('txtPrompt').value.trim();
+      if (prompt_voz.length < 4) {
+        showToast('Fale ou digite seu comando primeiro!', true);
+        return;
+      }
+      const btn = document.getElementById('btnExecutar');
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Disparando no Antigravity...';
+
+      try {
+        const res = await fetch('/api/dispatch', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            projeto: document.getElementById('selProjeto').value,
+            novo_projeto: modoNovoProjeto,
+            novo_projeto_nome: document.getElementById('inNovoProjeto').value,
+            modelo: modeloAtual,
+            prompt_voz
+          })
+        });
+        const data = await res.json();
+        if (!data.ok) {
+          showToast(data.erro || 'Falha ao enviar comando', true);
+          return;
+        }
+        showToast(
+          data.notebook_online
+            ? 'Comando enviado! O Antigravity já está trabalhando no seu notebook 🚀'
+            : 'Salvo na Fila da Nuvem! Assim que ligar o notebook (\voz), o Antigravity constrói automaticamente ☁️'
+        );
+        document.getElementById('txtPrompt').value = '';
+        iniciarAcompanhamentoJob(data.job);
+      } catch (e) {
+        showToast('Erro de conexão com o servidor local.', true);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-rocket"></i> Executar Agora no Antigravity';
+      }
+    }
+
+    function iniciarAcompanhamentoJob(job) {
+      jobAtivoId = job.id;
+      jobStartMs = Date.now();
+      const card = document.getElementById('cardJobAtivo');
+      card.classList.remove('hidden');
+      document.getElementById('jobTitulo').textContent = `Job #${job.id} · ${job.projeto} (Executando...)`;
+      document.getElementById('jobPromptView').textContent = '🎤 "' + job.prompt_voz + '"';
+      document.getElementById('jobSpinner').className = 'w-3 h-3 rounded-full bg-cyan-400 animate-ping';
+      document.getElementById('jobResposta').classList.add('hidden');
+      document.getElementById('jobAcoes').innerHTML = '';
+
+      if (jobTimerInt) clearInterval(jobTimerInt);
+      if (jobPollInt) clearInterval(jobPollInt);
+
+      jobTimerInt = setInterval(() => {
+        const seg = Math.floor((Date.now() - jobStartMs) / 1000);
+        document.getElementById('jobTimer').textContent = `${seg}s`;
+      }, 1000);
+
+      const poll = async () => {
+        try {
+          const r = await fetch(`/api/jobs/${jobAtivoId}`);
+          const d = await r.json();
+          if (!d.ok) return;
+          renderDetalhesJob(d.job);
+          if (d.job.status === 'CONCLUIDO') {
+            clearInterval(jobPollInt);
+            clearInterval(jobTimerInt);
+            showToast(`Job #${d.job.id} concluído pelo Antigravity!`);
+          }
+        } catch (e) {}
+      };
+      poll();
+      jobPollInt = setInterval(poll, 3500);
+    }
+
+    function renderDetalhesJob(job) {
+      const done = job.status === 'CONCLUIDO';
+      const queued = job.status === 'NA_FILA';
+      document.getElementById('jobTitulo').textContent = done
+        ? `✅ Job #${job.id} · ${job.projeto} (Concluído!)`
+        : (queued
+            ? `☁️ Job #${job.id} · ${job.projeto} (Salvo na Fila — aguardando notebook)`
+            : `⚡ Job #${job.id} · ${job.projeto} (Antigravity construindo...)`);
+      document.getElementById('jobSpinner').className = done
+        ? 'w-3 h-3 rounded-full bg-emerald-400'
+        : (queued ? 'w-3 h-3 rounded-full bg-amber-400 animate-pulse' : 'w-3 h-3 rounded-full bg-cyan-400 animate-ping');
+
+      const acoes = job.acoes_recentes || [];
+      document.getElementById('jobAcoes').innerHTML = acoes.map(a =>
+        `<span class="px-2 py-0.5 rounded-lg bg-slate-800 text-cyan-300 font-mono text-[10px]">${a}</span>`
+      ).join('');
+
+      const respBox = document.getElementById('jobResposta');
+      const texto = job.resposta_final || job.resumo_agente || (queued ? 'Pedido salvo na Fila da Nuvem 24/7! Assim que você ligar o notebook e digitar \\voz, o Antigravity puxa este comando automaticamente e mostra o resultado aqui.' : '');
+      if (texto) {
+        respBox.textContent = texto;
+        respBox.classList.remove('hidden');
+      }
+    }
+
+    async function abrirJob(id) {
+      trocarAba('voz');
+      const r = await fetch(`/api/jobs/${id}`);
+      const d = await r.json();
+      if (!d.ok) return;
+      const card = document.getElementById('cardJobAtivo');
+      card.classList.remove('hidden');
+      document.getElementById('jobPromptView').textContent = '🎤 "' + d.job.prompt_voz + '"';
+      renderDetalhesJob(d.job);
+      if (d.job.status !== 'CONCLUIDO') iniciarAcompanhamentoJob(d.job);
+    }
+
+    async function atualizarTudo() {
+      try {
+        const r = await fetch('/api/status');
+        const d = await r.json();
+        if (!d.ok) return;
+
+        // Atualiza status ao vivo do Notebook + Fila da Nuvem
+        if (d.motor) {
+          const on = Boolean(d.motor.notebook_online);
+          const badge = document.getElementById('badgeMotor');
+          const dot = document.getElementById('dotMotor');
+          const txt = document.getElementById('txtMotor');
+          const banner = document.getElementById('bannerFila');
+          const bTxt = document.getElementById('bannerFilaTxt');
+          const bQtd = document.getElementById('badgeQtdFila');
+          if (badge) badge.className = `text-[10.5px] font-bold flex items-center gap-1 ${on ? 'text-emerald-400' : 'text-amber-400'}`;
+          if (dot) dot.className = `w-2 h-2 rounded-full ${on ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}`;
+          if (txt) txt.textContent = d.motor.motor_ativo || '';
+          if (banner) banner.className = `rounded-2xl px-3.5 py-2.5 text-xs font-bold flex items-center justify-between gap-2 border ${on ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300' : 'bg-amber-500/10 border-amber-500/30 text-amber-200'}`;
+          if (bTxt) bTxt.textContent = d.motor.label_status || '';
+          if (bQtd) {
+            if (d.qtd_fila > 0) {
+              bQtd.textContent = `${d.qtd_fila} na fila`;
+              bQtd.classList.remove('hidden');
+            } else {
+              bQtd.classList.add('hidden');
+            }
+          }
+        }
+
+        const box = document.getElementById('listaJobs');
+        if (d.jobs.length) {
+          box.innerHTML = d.jobs.map(j => `
+            <div onclick="abrirJob(${j.id})" class="cursor-pointer bg-slate-900 hover:bg-slate-800/80 border border-slate-800 rounded-2xl p-3.5 space-y-1.5 transition">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[10.5px] font-extrabold px-2 py-0.5 rounded-full ${j.origem.includes('WHATSAPP') ? 'bg-emerald-500/20 text-emerald-300' : 'bg-indigo-500/20 text-indigo-300'}">${j.origem} · ${j.projeto}</span>
+                <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ${j.status === 'CONCLUIDO' ? 'bg-emerald-500/20 text-emerald-300' : (j.status === 'NA_FILA' ? 'bg-amber-500/20 text-amber-300' : 'bg-cyan-500/20 text-cyan-300')}">${j.status === 'NA_FILA' ? '☁️ NA FILA' : j.status}</span>
+              </div>
+              <p class="text-xs font-semibold text-slate-200">${j.prompt_voz}</p>
+              <div class="text-[10.5px] text-slate-500 flex justify-between">
+                <span>Job #${j.id} · ${j.modelo}</span>
+                <span>${j.criado_em}</span>
+              </div>
+            </div>
+          `).join('');
+        }
+        const nbBox = document.getElementById('listaConversasNotebook');
+        if (nbBox && d.conversas) {
+          nbBox.innerHTML = d.conversas.map(c => `
+            <div class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+              <div class="truncate font-semibold text-[11.5px] text-slate-200">${c.titulo}</div>
+              <span class="shrink-0 text-[9.5px] font-extrabold px-2 py-0.5 rounded-full ${c.run_state === 'RUN_STATE_RUNNING' ? 'bg-cyan-500/20 text-cyan-300 animate-pulse' : 'bg-slate-800 text-slate-400'}">
+                ${c.run_state === 'RUN_STATE_RUNNING' ? 'Rodando' : 'Pronto'}
+              </span>
+            </div>
+          `).join('');
+        }
+      } catch (e) {}
+    }
+
+    // Atualiza status da nuvem / notebook a cada 8 segundos automaticamente
+    setInterval(atualizarTudo, 8000);
+  </script>
+</body>
+</html>
