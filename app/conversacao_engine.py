@@ -116,7 +116,7 @@ def _responder_via_gemini_api(historico: list[dict], projeto: str, novo_projeto:
     api_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or obter_config("GEMINI_API_KEY") or "").strip()
     if not api_key:
         return None
-    modelo = (os.getenv("GEMINI_VOICE_MODEL") or "gemini-2.5-flash").strip()
+    modelo = (os.getenv("GEMINI_VOICE_MODEL") or "gemini-3.5-flash-lite").strip()
     sys_prompt = _montar_system(projeto, novo_projeto, estilo)
 
     contents = []

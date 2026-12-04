@@ -69,11 +69,10 @@ def criar_token_efemero_live(
         "uses": 1,
         "expireTime": expire_time,
         "newSessionExpireTime": new_session_expire,
-        "liveConnectConstraints": {
+        "bidiGenerateContentSetup": {
             "model": LIVE_MODEL,
-            "config": {
+            "generationConfig": {
                 "responseModalities": ["AUDIO"],
-                "sessionResumption": {},
                 "speechConfig": {
                     "voiceConfig": {
                         "prebuiltVoiceConfig": {
@@ -81,40 +80,41 @@ def criar_token_efemero_live(
                         }
                     }
                 },
-                "inputAudioTranscription": {},
-                "outputAudioTranscription": {},
-                "systemInstruction": {
-                    "parts": [{"text": sys_text}]
-                },
-                "tools": [
-                    {
-                        "functionDeclarations": [
-                            {
-                                "name": "construir_projeto_antigravity",
-                                "description": (
-                                    "Aciona o Google Antigravity para construir ou atualizar o projeto combinado "
-                                    "na conversa de voz. Chame somente quando o Antonio confirmar que quer montar/executar."
-                                ),
-                                "behavior": "NON_BLOCKING",
-                                "parameters": {
-                                    "type": "OBJECT",
-                                    "properties": {
-                                        "briefing_completo": {
-                                            "type": "STRING",
-                                            "description": "Resumo técnico e funcional completo de tudo que foi alinhado na conversa para o Antigravity construir.",
-                                        },
-                                        "nome_projeto": {
-                                            "type": "STRING",
-                                            "description": "Nome da pasta do projeto (opcional; mantém o projeto selecionado se vazio).",
-                                        },
-                                    },
-                                    "required": ["briefing_completo"],
-                                },
-                            }
-                        ]
-                    }
-                ],
             },
+            "sessionResumption": {},
+            "inputAudioTranscription": {},
+            "outputAudioTranscription": {},
+            "systemInstruction": {
+                "parts": [{"text": sys_text}]
+            },
+            "tools": [
+                {
+                    "functionDeclarations": [
+                        {
+                            "name": "construir_projeto_antigravity",
+                            "description": (
+                                "Aciona o Google Antigravity para construir ou atualizar o projeto combinado "
+                                "na conversa de voz. Chame somente quando o Antonio confirmar que quer montar/executar."
+                            ),
+                            "behavior": "NON_BLOCKING",
+                            "parameters": {
+                                "type": "OBJECT",
+                                "properties": {
+                                    "briefing_completo": {
+                                        "type": "STRING",
+                                        "description": "Resumo técnico e funcional completo de tudo que foi alinhado na conversa para o Antigravity construir.",
+                                    },
+                                    "nome_projeto": {
+                                        "type": "STRING",
+                                        "description": "Nome da pasta do projeto (opcional; mantém o projeto selecionado se vazio).",
+                                    },
+                                },
+                                "required": ["briefing_completo"],
+                            },
+                        }
+                    ]
+                }
+            ],
         },
     }
 
