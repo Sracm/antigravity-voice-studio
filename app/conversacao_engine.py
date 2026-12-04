@@ -112,7 +112,8 @@ def _montar_system(projeto: str, novo_projeto: bool, estilo: str) -> str:
 
 
 def _responder_via_gemini_api(historico: list[dict], projeto: str, novo_projeto: bool, estilo: str) -> str | None:
-    api_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
+    from .database import obter_config
+    api_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or obter_config("GEMINI_API_KEY") or "").strip()
     if not api_key:
         return None
     modelo = (os.getenv("GEMINI_VOICE_MODEL") or "gemini-2.5-flash").strip()

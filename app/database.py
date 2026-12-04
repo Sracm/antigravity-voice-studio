@@ -70,6 +70,15 @@ def init_db():
         )
         """
     )
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS app_settings (
+            chave TEXT PRIMARY KEY,
+            valor TEXT NOT NULL,
+            atualizado_em TEXT NOT NULL
+        )
+        """
+    )
     conn.commit()
     conn.close()
 
@@ -268,3 +277,24 @@ def limpar_conversa_projeto(projeto: str):
     conn.execute("DELETE FROM voice_dialogs WHERE projeto = ?", (projeto,))
     conn.commit()
     conn.close()
+
+
+def salvar_config(chave: str, valor: str):
+    agora = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    conn = get_conn()
+    conn.execute(
+        """
+        INSERT INTO app_settings (chave, valor, atualizado_em) VALUES (?, ?, ?)
+        ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor, atualizado_em = excluded.atualizado_em
+        """,
+        (chave, valor, agora),
+    )
+    conn.commit()
+    conn.close()
+
+
+def obter_config(chave: str) -> str:
+    conn = get_conn()
+    row = conn.execute("SELECT valor FROM app_settings WHERE chave = ?", (chave,)).fetchone()
+    conn.close()
+    return (row["valor"] if row else "") or ""

@@ -106,8 +106,39 @@
     <section id="secConversar" class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
       <div class="lg:col-span-5 bg-gradient-to-b from-slate-900 via-slate-900 to-slate-950 border border-slate-800 rounded-3xl p-5 text-center space-y-4 shadow-xl">
 
+        <!-- SELETOR DO MOTOR DE VOZ: DOT AO VIVO (GEMINI LIVE) vs VOZ PADRÃO (SEM CHAVE) -->
+        <div class="flex items-center justify-between gap-1.5 bg-slate-950 p-1 rounded-2xl border border-slate-800 text-[10.5px] font-extrabold">
+          <button type="button" id="btnMotorDot" onclick="setMotorVoz('dot')"
+            class="flex-1 py-1.5 px-2 rounded-xl transition {% if tem_gemini_live %}bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 shadow{% else %}text-cyan-300 hover:bg-slate-800{% endif %}">
+            ✨ Dot Ao Vivo (Gemini Live)
+          </button>
+          <button type="button" id="btnMotorPadrao" onclick="setMotorVoz('padrao')"
+            class="flex-1 py-1.5 px-2 rounded-xl transition {% if not tem_gemini_live %}bg-indigo-600 text-white shadow{% else %}text-slate-400 hover:text-white{% endif %}">
+            🎙️ Voz Padrão (Sem Chave)
+          </button>
+          <button type="button" onclick="abrirModalChaveGemini()"
+            class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300" title="Configurar GEMINI_API_KEY">
+            <i class="fa-solid fa-key"></i>
+          </button>
+        </div>
+
+        <!-- VOZES DO MODO DOT AO VIVO (GEMINI 3.8 LIVE) -->
+        <div id="boxVozesDot" class="{% if not tem_gemini_live %}hidden{% endif %} space-y-1.5 text-left">
+          <div class="flex items-center justify-between text-[10.5px]">
+            <span class="text-cyan-300 font-bold"><i class="fa-solid fa-sparkles mr-1"></i> Voz Humana Nativa (Gemini 3.8 Live):</span>
+            <span id="badgeDotKey" class="px-2 py-0.5 rounded-full text-[9.5px] font-extrabold {% if tem_gemini_live %}bg-emerald-500/20 text-emerald-300{% else %}bg-amber-500/20 text-amber-300{% endif %}">
+              {% if tem_gemini_live %}Chave OK{% else %}Falta chave{% endif %}
+            </span>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" id="btnDotAoede" onclick="setVozDot('Aoede')" class="py-1.5 px-2 rounded-xl bg-cyan-500 text-slate-950 font-extrabold text-[11px]">Aoede (Fem)</button>
+            <button type="button" id="btnDotPuck" onclick="setVozDot('Puck')" class="py-1.5 px-2 rounded-xl bg-slate-800 text-slate-200 font-extrabold text-[11px]">Puck (Masc)</button>
+            <button type="button" id="btnDotKore" onclick="setVozDot('Kore')" class="py-1.5 px-2 rounded-xl bg-slate-800 text-slate-200 font-extrabold text-[11px]">Kore (Fem)</button>
+          </div>
+        </div>
+
         <!-- 3 BOTÕES DIRETOS DE VOZ HUMANA (CLICOU NO NOME = JÁ SELECIONA E FALA!) -->
-        <div class="space-y-1.5 text-left">
+        <div id="boxVozesPadrao" class="{% if tem_gemini_live %}hidden{% endif %} space-y-1.5 text-left">
           <div class="flex items-center justify-between text-[11px]">
             <span class="text-slate-400 font-bold"><i class="fa-solid fa-volume-high text-cyan-400 mr-1"></i> Toque no nome para ouvir e escolher a voz:</span>
           </div>
@@ -345,6 +376,35 @@
     </div>
   </nav>
 
+  <!-- MODAL CHAVE GEMINI LIVE (MODO DOT AO VIVO) -->
+  <div id="modalChaveGemini" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm items-center justify-center p-4">
+    <div class="bg-slate-900 border border-cyan-500/40 rounded-3xl max-w-md w-full overflow-hidden shadow-2xl">
+      <div class="bg-slate-950 px-5 py-4 border-b border-slate-800 flex items-center justify-between">
+        <h3 class="font-extrabold text-sm text-white"><i class="fa-solid fa-key text-amber-400 mr-1.5"></i> Ativar Modo Dot Ao Vivo (Gemini Live)</h3>
+        <button type="button" onclick="fecharModalChaveGemini()" class="w-8 h-8 rounded-lg bg-slate-800 text-slate-300 font-bold">&times;</button>
+      </div>
+      <div class="p-5 space-y-3.5 text-xs">
+        <p class="text-slate-300 leading-relaxed">
+          Para conversar em tempo real com voz 100% humana e interrupção natural igual ao <strong>Dot do ChatGPT</strong>, cole abaixo sua <strong>GEMINI_API_KEY</strong> gratuita do Google AI Studio.
+        </p>
+        <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-cyan-500/15 border border-cyan-400/40 text-cyan-300 font-extrabold">
+          <i class="fa-solid fa-arrow-up-right-from-square"></i> Gerar chave gratuita no Google AI Studio
+        </a>
+        <input id="inGeminiApiKey" type="password" placeholder="Cole sua chave AIzaSy..."
+          class="w-full bg-slate-950 border border-slate-700 focus:border-cyan-400 rounded-xl px-3.5 py-2.5 text-xs font-mono text-white focus:outline-none">
+        <div class="text-[11px] text-slate-400">
+          <i class="fa-solid fa-shield-halved text-emerald-400 mr-1"></i> Sua chave fica salva <strong>somente no servidor</strong> e nunca é enviada ao navegador (usamos Ephemeral Token de uso único).
+        </div>
+        <button type="button" onclick="salvarChaveGemini()"
+          class="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 font-black text-xs shadow-lg">
+          Salvar Chave e Ativar Modo Dot Ao Vivo
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/dot_live.js"></script>
   <script>
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/service-worker.js').catch(() => {});
@@ -369,6 +429,8 @@
     let modeloAtual = 'pro';
     let estiloConversa = 'brainstorm';
     let vozAtual = 'thalita';
+    let motorVoz = '{{ "dot" if tem_gemini_live else "padrao" }}';
+    let vozDotAtual = 'Aoede';
     let gravandoDireto = false;
     let recDireto = null;
     let textoFinalAcumulado = '';
@@ -511,8 +573,118 @@
       try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
     }
 
+    function setMotorVoz(m) {
+      if (DotLive.isActive()) DotLive.stop();
+      motorVoz = m;
+      document.getElementById('boxVozesDot').classList.toggle('hidden', m !== 'dot');
+      document.getElementById('boxVozesPadrao').classList.toggle('hidden', m === 'dot');
+      document.getElementById('btnMotorDot').className = m === 'dot'
+        ? 'flex-1 py-1.5 px-2 rounded-xl transition bg-gradient-to-r from-cyan-400 to-emerald-400 text-slate-950 shadow'
+        : 'flex-1 py-1.5 px-2 rounded-xl transition text-cyan-300 hover:bg-slate-800';
+      document.getElementById('btnMotorPadrao').className = m === 'padrao'
+        ? 'flex-1 py-1.5 px-2 rounded-xl transition bg-indigo-600 text-white shadow'
+        : 'flex-1 py-1.5 px-2 rounded-xl transition text-slate-400 hover:text-white';
+      setOrbUI('idle', m === 'dot'
+        ? 'Modo Dot Ao Vivo pronto! Toque na esfera para iniciar uma ligação em tempo real'
+        : 'Toque na esfera para conversar comigo sobre seu projeto');
+    }
+
+    function setVozDot(v) {
+      vozDotAtual = v;
+      const map = { Aoede: 'btnDotAoede', Puck: 'btnDotPuck', Kore: 'btnDotKore' };
+      Object.entries(map).forEach(([k, id]) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.className = k === v
+          ? 'py-1.5 px-2 rounded-xl bg-cyan-500 text-slate-950 font-extrabold text-[11px]'
+          : 'py-1.5 px-2 rounded-xl bg-slate-800 text-slate-200 font-extrabold text-[11px]';
+      });
+      showToast(`Voz Dot selecionada: ${v}`);
+    }
+
+    function abrirModalChaveGemini() {
+      const m = document.getElementById('modalChaveGemini');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function fecharModalChaveGemini() {
+      const m = document.getElementById('modalChaveGemini');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    async function salvarChaveGemini() {
+      const key = document.getElementById('inGeminiApiKey').value.trim();
+      if (key.length < 15) { showToast('Cole sua GEMINI_API_KEY válida.', true); return; }
+      const r = await fetch('/api/live/config-key', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ gemini_api_key: key })
+      });
+      const d = await r.json();
+      if (!d.ok) { showToast(d.erro || 'Erro ao salvar chave', true); return; }
+      document.getElementById('inGeminiApiKey').value = '';
+      fecharModalChaveGemini();
+      const b = document.getElementById('badgeDotKey');
+      if (b) { b.textContent = 'Chave OK'; b.className = 'px-2 py-0.5 rounded-full text-[9.5px] font-extrabold bg-emerald-500/20 text-emerald-300'; }
+      setMotorVoz('dot');
+      showToast('Chave salva! Toque na esfera para começar a ligação Dot Ao Vivo! ✨');
+    }
+
     function tocarOrbConversa() {
       desbloquearAudioMobile();
+      if (motorVoz === 'dot') {
+        if (DotLive.isActive()) {
+          DotLive.stop();
+          return;
+        }
+        DotLive.start({
+          projeto: document.getElementById('selProjeto').value,
+          novo_projeto: modoNovoProjeto,
+          novo_projeto_nome: document.getElementById('inNovoProjeto').value,
+          estilo: estiloConversa,
+          voz: vozDotAtual,
+          onState: (st, msg) => setOrbUI(st, msg),
+          onError: (err) => showToast(err, true),
+          onNeedKey: (msg) => { showToast(msg, true); abrirModalChaveGemini(); },
+          onTranscript: (tipo, txt) => {
+            const leg = document.getElementById('boxLegendaLive');
+            leg.textContent = (tipo === 'user_live' ? '🎤 Você: ' : '✨ Dot: ') + txt;
+            leg.classList.remove('hidden');
+          },
+          onTurnFinal: (role, txt) => {
+            document.getElementById('boxLegendaLive').classList.add('hidden');
+            const box = document.getElementById('chatMensagens');
+            const html = role === 'user'
+              ? `<div class="ml-6 bg-indigo-600/25 border border-indigo-500/40 rounded-2xl p-3 text-slate-100 leading-relaxed"><strong class="text-indigo-300">Você:</strong> ${txt}</div>`
+              : `<div class="mr-4 bg-slate-950 border border-cyan-500/30 rounded-2xl p-3 text-slate-200 leading-relaxed"><strong class="text-cyan-400">Dot Ao Vivo:</strong> ${txt}</div>`;
+            box.insertAdjacentHTML('beforeend', html);
+            box.scrollTop = box.scrollHeight;
+          },
+          onBuildTool: async (args) => {
+            const res = await fetch('/api/dispatch', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                projeto: args.nome_projeto || document.getElementById('selProjeto').value,
+                novo_projeto: modoNovoProjeto,
+                novo_projeto_nome: args.nome_projeto || document.getElementById('inNovoProjeto').value,
+                modelo: modeloAtual,
+                prompt_voz: args.briefing_completo || 'Construir projeto conforme conversa Dot Ao Vivo'
+              })
+            });
+            const d = await res.json();
+            if (d.ok && d.job) {
+              iniciarAcompanhamentoJob(d.job);
+              showToast('🚀 Dot acionou o Antigravity para construir o projeto!');
+            }
+            return d;
+          }
+        });
+        return;
+      }
+
       if (estadoOrb === 'speaking') {
         pararFalaAtual();
         iniciarEscutaConversa();

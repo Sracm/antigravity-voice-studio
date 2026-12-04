@@ -14,6 +14,11 @@ from .database import (
 )
 from .voice_tts import sintetizar_voz_natural
 from .conversacao_engine import gerar_resposta_conversa, consolidar_briefing_da_conversa
+from .gemini_live_service import (
+    criar_token_efemero_live,
+    salvar_gemini_api_key,
+    tem_gemini_live_ativo,
+)
 from .antigravity_bridge import (
     listar_projetos_existentes,
     sanitizar_nome_projeto,
@@ -236,6 +241,7 @@ def studio():
         projetos=projetos,
         jobs=jobs,
         qtd_fila=qtd_fila,
+        tem_gemini_live=tem_gemini_live_ativo(),
         webhook_url=webhook_url,
         webhook_token=_get_webhook_token(),
     )
@@ -507,3 +513,39 @@ def api_conversa_construir():
         "job": disp.get("job"),
         "mensagens": listar_mensagens_conversa(projeto),
     })
+
+
+# ==============================================================================
+# MODO "DOT" AO VIVO — GEMINI 3.8 LIVE API (ÁUDIO NATIVO REAL-TIME + EPHEMERAL TOKEN)
+# ==============================================================================
+@bp.route("/api/live/config-key", methods=["POST"])
+@pin_required
+def api_live_config_key():
+    data = request.get_json(silent=True) or {}
+    chave = (data.get("gemini_api_key") or "").strip()
+    if len(chave) < 15:
+        return jsonify({"ok": False, "erro": "Cole uma GEMINI_API_KEY válida do Google AI Studio."}), 400
+    salvar_gemini_api_key(chave)
+    return jsonify({"ok": True, "tem_gemini_live": True})
+
+
+@bp.route("/api/live/token", methods=["POST"])
+@pin_required
+def api_live_token():
+    data = request.get_json(silent=True) or {}
+    novo_projeto = bool(data.get("novo_projeto"))
+    projeto_raw = (data.get("novo_projeto_nome") if novo_projeto else data.get("projeto")) or "PROJETO_WAGNER"
+    projeto = sanitizar_nome_projeto(projeto_raw.upper() if novo_projeto else projeto_raw)
+    estilo = (data.get("estilo") or "brainstorm").strip().lower()
+    voz = (data.get("voz") or "Aoede").strip()
+
+    res = criar_token_efemero_live(
+        projeto=projeto,
+        novo_projeto=novo_projeto,
+        estilo=estilo,
+        voz=voz,
+    )
+    if not res.get("ok"):
+        code = 400 if res.get("precisa_chave") else 502
+        return jsonify(res), code
+    return jsonify(res)
