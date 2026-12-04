@@ -59,6 +59,17 @@ def init_db():
         )
         """
     )
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS voice_dialogs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            projeto TEXT NOT NULL,
+            role TEXT NOT NULL,
+            texto TEXT NOT NULL,
+            criado_em TEXT NOT NULL
+        )
+        """
+    )
     conn.commit()
     conn.close()
 
@@ -229,3 +240,31 @@ def obter_estado_worker() -> dict:
         "conversas": conversas,
         "ultimo_heartbeat": hb_str,
     }
+
+
+def salvar_mensagem_conversa(projeto: str, role: str, texto: str):
+    agora = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    conn = get_conn()
+    conn.execute(
+        "INSERT INTO voice_dialogs (projeto, role, texto, criado_em) VALUES (?, ?, ?, ?)",
+        (projeto, role, texto, agora),
+    )
+    conn.commit()
+    conn.close()
+
+
+def listar_mensagens_conversa(projeto: str, limite: int = 30) -> list[dict]:
+    conn = get_conn()
+    rows = conn.execute(
+        "SELECT id, projeto, role, texto, criado_em FROM voice_dialogs WHERE projeto = ? ORDER BY id DESC LIMIT ?",
+        (projeto, limite),
+    ).fetchall()
+    conn.close()
+    return [dict(r) for r in reversed(rows)]
+
+
+def limpar_conversa_projeto(projeto: str):
+    conn = get_conn()
+    conn.execute("DELETE FROM voice_dialogs WHERE projeto = ?", (projeto,))
+    conn.commit()
+    conn.close()

@@ -4,13 +4,16 @@ import re
 from functools import wraps
 from flask import (
     Blueprint, render_template, request, redirect, url_for,
-    session, jsonify, send_from_directory, current_app
+    session, jsonify, send_from_directory, current_app, Response
 )
 
 from .database import (
     criar_job, listar_jobs, obter_job, atualizar_job,
-    pegar_proximo_job_na_fila, salvar_heartbeat_worker, obter_estado_worker
+    pegar_proximo_job_na_fila, salvar_heartbeat_worker, obter_estado_worker,
+    salvar_mensagem_conversa, listar_mensagens_conversa, limpar_conversa_projeto
 )
+from .voice_tts import sintetizar_voz_natural
+from .conversacao_engine import gerar_resposta_conversa, consolidar_briefing_da_conversa
 from .antigravity_bridge import (
     listar_projetos_existentes,
     sanitizar_nome_projeto,
@@ -393,3 +396,113 @@ def api_worker_update(job_id: int):
         campos["acoes_recentes"] = data["acoes_recentes"]
     atualizar_job(job_id, **campos)
     return jsonify({"ok": True, "job": obter_job(job_id)})
+
+
+# ==============================================================================
+# MODO CONVERSA NATURAL POR VOZ (ARQUITETO + ÁUDIO NEURAL PT-BR)
+# ==============================================================================
+@bp.route("/api/tts", methods=["POST"])
+@pin_required
+def api_tts():
+    data = request.get_json(silent=True) or {}
+    texto = (data.get("texto") or "").strip()
+    voz = (data.get("voz") or "thalita").strip().lower()
+    if not texto:
+        return jsonify({"ok": False, "erro": "Texto vazio"}), 400
+    audio_bytes, engine = sintetizar_voz_natural(texto, voz=voz)
+    if not audio_bytes:
+        return Response(status=204, headers={"X-TTS-Engine": engine})
+    return Response(audio_bytes, mimetype="audio/mpeg", headers={"X-TTS-Engine": engine})
+
+
+@bp.route("/api/conversa/historico", methods=["GET"])
+@pin_required
+def api_conversa_historico():
+    projeto = sanitizar_nome_projeto(request.args.get("projeto") or "PROJETO_WAGNER")
+    return jsonify({"ok": True, "projeto": projeto, "mensagens": listar_mensagens_conversa(projeto)})
+
+
+@bp.route("/api/conversa/limpar", methods=["POST"])
+@pin_required
+def api_conversa_limpar():
+    data = request.get_json(silent=True) or {}
+    projeto = sanitizar_nome_projeto(data.get("projeto") or "PROJETO_WAGNER")
+    limpar_conversa_projeto(projeto)
+    return jsonify({"ok": True})
+
+
+@bp.route("/api/conversa/enviar", methods=["POST"])
+@pin_required
+def api_conversa_enviar():
+    data = request.get_json(silent=True) or {}
+    fala = (data.get("texto") or "").strip()
+    if len(fala) < 2:
+        return jsonify({"ok": False, "erro": "Não ouvi nada. Pode falar novamente?"}), 400
+
+    novo_projeto = bool(data.get("novo_projeto"))
+    projeto_raw = (data.get("novo_projeto_nome") if novo_projeto else data.get("projeto")) or "PROJETO_WAGNER"
+    projeto = sanitizar_nome_projeto(projeto_raw.upper() if novo_projeto else projeto_raw)
+    modelo = (data.get("modelo") or "pro").strip()
+
+    salvar_mensagem_conversa(projeto, "user", fala)
+    historico = listar_mensagens_conversa(projeto)
+
+    res_ia = gerar_resposta_conversa(historico, projeto=projeto, novo_projeto=novo_projeto)
+    resposta = res_ia["resposta"]
+    salvar_mensagem_conversa(projeto, "assistant", resposta)
+
+    job_criado = None
+    if res_ia.get("disparar_construcao"):
+        briefing = consolidar_briefing_da_conversa(listar_mensagens_conversa(projeto), projeto, novo_projeto)
+        disp = _enfileirar_ou_executar(
+            origem="CONVERSA_VOZ",
+            remetente="Celular (Modo Conversa)",
+            projeto=projeto,
+            novo_projeto=novo_projeto,
+            modelo=modelo,
+            prompt_voz=briefing,
+        )
+        job_criado = disp.get("job")
+
+    return jsonify({
+        "ok": True,
+        "projeto": projeto,
+        "resposta": resposta,
+        "engine": res_ia["engine"],
+        "disparou_construcao": bool(job_criado),
+        "job": job_criado,
+        "mensagens": listar_mensagens_conversa(projeto),
+    })
+
+
+@bp.route("/api/conversa/construir", methods=["POST"])
+@pin_required
+def api_conversa_construir():
+    data = request.get_json(silent=True) or {}
+    novo_projeto = bool(data.get("novo_projeto"))
+    projeto_raw = (data.get("novo_projeto_nome") if novo_projeto else data.get("projeto")) or "PROJETO_WAGNER"
+    projeto = sanitizar_nome_projeto(projeto_raw.upper() if novo_projeto else projeto_raw)
+    modelo = (data.get("modelo") or "pro").strip()
+
+    historico = listar_mensagens_conversa(projeto)
+    if not historico:
+        return jsonify({"ok": False, "erro": "Converse primeiro sobre o projeto antes de mandar construir!"}), 400
+
+    briefing = consolidar_briefing_da_conversa(historico, projeto, novo_projeto)
+    disp = _enfileirar_ou_executar(
+        origem="CONVERSA_VOZ",
+        remetente="Celular (Modo Conversa)",
+        projeto=projeto,
+        novo_projeto=novo_projeto,
+        modelo=modelo,
+        prompt_voz=briefing,
+    )
+    msg_ok = f"Combinado, Antonio! Já mandei construir {projeto.replace('_', ' ')} com tudo que alinhamos na nossa conversa!"
+    salvar_mensagem_conversa(projeto, "assistant", msg_ok)
+    return jsonify({
+        "ok": True,
+        "resposta": msg_ok,
+        "notebook_online": disp.get("notebook_online", False),
+        "job": disp.get("job"),
+        "mensagens": listar_mensagens_conversa(projeto),
+    })
